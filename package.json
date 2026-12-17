@@ -1,0 +1,70 @@
+{
+  "name": "@hcw312/dsh-ocean-wave-theme",
+  "version": "1.0.3",
+  "description": "非官方社区主题 / Unofficial community theme — 给 DSH Web 的全场景海洋主题：会呼吸的鲸鱼、流动的海浪与涟漪、半透明玻璃界面、可调波浪速度的推理强度滑块。与 DeepSeek 官方无任何关联，未获认可、赞助或授权。",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "theme",
+    "ocean",
+    "wave",
+    "whale",
+    "canvas",
+    "web-ui",
+    "unofficial",
+    "community-theme"
+  ],
+  "author": "hcw312",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hcw312/dsh-ocean-wave-theme.git"
+  },
+  "homepage": "https://github.com/hcw312/dsh-ocean-wave-theme#readme",
+  "bugs": {
+    "url": "https://github.com/hcw312/dsh-ocean-wave-theme/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.2.2-0 || >=0.3.0-rc.2 <0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

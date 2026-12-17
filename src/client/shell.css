@@ -1,0 +1,661 @@
+/* ============================================================================
+ * dsh-ocean-wave-theme · 全场景海洋主题（shell.css）
+ *
+ * 与 hero.css 分工：
+ *   hero.css  —— 空白会话那一屏：3D 海面 / 鲸鱼 / 下沉毛玻璃输入区；
+ *   shell.css —— 全应用常驻部分：对话与思考场景的海洋氛围、左侧边栏舷窗、
+ *                以及"文字优先"的对比度守卫。
+ *
+ * 这里没有 React 挂载，全部是 CSS：宿主的所有容器在 hero / active 阶段都存在，
+ * 用它们的语义属性（data-phase / data-content-phase / data-conversation-region）
+ * 就能稳定挂上绝对定位的装饰层。
+ *
+ * 对比度原则（对话页文字很多，这是硬约束）：
+ *   1. 文字所在的画面基底保持接近原主题底色，只允许极低透明度的色彩偏移；
+ *   2. 波浪带靠"低透明度 + 只有底部三分之一明显"来融入，不在正文上形成色块；
+ *   3. 用户气泡的底色本身是浅蓝（--dsw-specific-bubble），所以额外补一圈
+ *      发丝描边 + 极淡投影 —— 让气泡在任何有色基底上都保形，而不是靠改底色。
+ *
+ * 动效同样只用 transform / opacity：没有 filter / blur 关键帧，没有 rAF。
+ * ========================================================================== */
+
+/* ── 0. 亚克力材质：静态磨砂颗粒 ───────────────────────────────────────── */
+/* 一张 140px 的 SVG 噪声贴图，作为 background-image 叠在玻璃表面最上层。
+ * 它只光栅化一次，不随动画重绘 —— 这是“磨砂感”的来源，替代了昂贵的
+ * backdrop-filter（后者会把底下流动的海面逐帧回读+模糊，是掉帧主因）。 */
+:root {
+  --abyss-noise: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='140'%20height='140'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.85'%20numOctaves='2'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%3C/filter%3E%3Crect%20width='140'%20height='140'%20filter='url(%23n)'%20opacity='0.055'/%3E%3C/svg%3E");
+}
+
+/* ── 1. 对话场景的调色板（浅色 / 深色） ───────────────────────────────── */
+html [data-phase='active'] {
+  --abyss-a-s1: #ffffff;
+  --abyss-a-s2: #fbfdff;
+  --abyss-a-s3: #f3f9ff;
+  --abyss-a-s4: #e6f1fc;
+
+  --abyss-a-glow: rgba(147, 197, 253, 0.16);
+  --abyss-a-horizon: rgba(191, 219, 254, 0.28);
+
+  --abyss-a-wave-1a: rgba(255, 255, 255, 0.42);
+  --abyss-a-wave-1b: rgba(219, 234, 254, 0.15);
+  --abyss-a-wave-1c: rgba(191, 219, 254, 0.08);
+  --abyss-a-wave-2a: rgba(224, 238, 255, 0.38);
+  --abyss-a-wave-2b: rgba(147, 197, 253, 0.13);
+  --abyss-a-wave-2c: rgba(96, 165, 250, 0.08);
+
+  --abyss-a-fog: rgba(255, 255, 255, 0.45);
+  --abyss-a-occluder: #e6f1fc;
+  --abyss-a-bubble-edge: rgba(37, 99, 235, 0.26);
+  --abyss-a-bubble-shadow: rgba(23, 63, 150, 0.16);
+  --abyss-a-card-edge: rgba(96, 165, 250, 0.18);
+  --abyss-a-accent-a: #4f8dff;
+  --abyss-a-accent-b: #2456d8;
+  --abyss-a-accent-hover-a: #6ba1ff;
+  --abyss-a-accent-hover-b: #2f66e8;
+  --abyss-a-think-glow: rgba(96, 165, 250, 0.2);
+  --abyss-a-think-tint: rgba(147, 197, 253, 0.14);
+  --abyss-a-card-rim: rgba(255, 255, 255, 0.85);
+}
+
+body[data-ds-dark-theme] [data-phase='active'] {
+  --abyss-a-s1: #16171a;
+  --abyss-a-s2: #141a22;
+  --abyss-a-s3: #111d2b;
+  --abyss-a-s4: #0e2036;
+
+  --abyss-a-glow: rgba(56, 116, 220, 0.14);
+  --abyss-a-horizon: rgba(56, 116, 220, 0.2);
+
+  --abyss-a-wave-1a: rgba(52, 96, 156, 0.11);
+  --abyss-a-wave-1b: rgba(24, 52, 90, 0.13);
+  --abyss-a-wave-1c: rgba(10, 22, 38, 0.15);
+  --abyss-a-wave-2a: rgba(64, 128, 232, 0.1);
+  --abyss-a-wave-2b: rgba(24, 60, 112, 0.12);
+  --abyss-a-wave-2c: rgba(8, 18, 32, 0.15);
+
+  --abyss-a-fog: rgba(12, 28, 50, 0.35);
+  --abyss-a-occluder: #0e2036;
+  --abyss-a-bubble-edge: rgba(191, 219, 254, 0.24);
+  --abyss-a-bubble-shadow: rgba(0, 0, 0, 0.3);
+  --abyss-a-card-edge: rgba(96, 165, 250, 0.22);
+  --abyss-a-accent-a: #7fb2ff;
+  --abyss-a-accent-b: #2f6ae0;
+  --abyss-a-accent-hover-a: #96c1ff;
+  --abyss-a-accent-hover-b: #3d7bf5;
+  --abyss-a-think-glow: rgba(56, 116, 220, 0.22);
+  --abyss-a-think-tint: rgba(56, 116, 220, 0.16);
+  --abyss-a-card-rim: rgba(191, 219, 254, 0.16);
+}
+
+/* ── 2. 对话场景：海洋基底（文字安全版） ───────────────────────────────── */
+/* 梯度只在最底部明显，正文区停留在接近原底色；根节点加 isolation 让
+ * 负 z-index 的装饰层落在自己背景之上、所有内容之下。 */
+html [data-phase='active'] {
+  isolation: isolate;
+  background:
+    radial-gradient(120% 44% at 50% 104%, var(--abyss-a-glow), transparent 72%),
+    linear-gradient(
+      180deg,
+      var(--abyss-a-s1) 0%,
+      var(--abyss-a-s2) 42%,
+      var(--abyss-a-s3) 76%,
+      var(--abyss-a-s4) 100%
+    );
+  background-repeat: no-repeat;
+}
+
+
+
+/* ── 2. 对话场景：海面 ─────────────────────────────────────────────────── */
+/* 对话页没有 React 挂载点，所以这里用「合成器友好」的纯 CSS：
+ * 两层波浪 = 两张静态 SVG 贴图（一次光栅化）+ 纯 translate3d 平移。
+ * 没有 mask、没有 3D 变换、没有 backdrop-filter —— 上一版正是这三样叠在一起，
+ * 把合成器逼成了逐帧重栅格（实机掉到个位数帧率）。
+ *
+ * 贴图里已经画好：垂直渐变（浪尖 → 浪身 → 深处）、浪尖高光线、波峰碎浪花点，
+ * 所以“立体 + 反光 + 浪花”在没有 canvas 的对话页也成立。
+ * 速度由 :root 上的 --sea-speed 线性缩放（滑块驱动）。 */
+:root {
+  --sea-tile-far: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%201200%20200'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='rgba(255,255,255,0.70)'/%3E%3Cstop%20offset='0.3'%20stop-color='rgba(219,234,254,0.50)'/%3E%3Cstop%20offset='1'%20stop-color='rgba(191,219,254,0.34)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100%20L1200%20200%20L0%20200%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100'%20fill='none'%20stroke='rgba(255,255,255,0.75)'%20stroke-width='1.6'/%3E%3Ccircle%20cx='35.9'%20cy='98.2'%20r='0.90'%20fill='%23ffffff'%20opacity='0.28'/%3E%3Ccircle%20cx='99.6'%20cy='93.4'%20r='2.10'%20fill='%23ffffff'%20opacity='0.42'/%3E%3Ccircle%20cx='157.3'%20cy='85.5'%20r='1.90'%20fill='%23ffffff'%20opacity='0.55'/%3E%3Ccircle%20cx='214.1'%20cy='75.7'%20r='1.70'%20fill='%23ffffff'%20opacity='0.35'/%3E%3Ccircle%20cx='275.2'%20cy='65.3'%20r='1.50'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='346.0'%20cy='55.4'%20r='1.30'%20fill='%23ffffff'%20opacity='0.28'/%3E%3Ccircle%20cx='431.8'%20cy='47.5'%20r='1.10'%20fill='%23ffffff'%20opacity='0.42'/%3E%3Ccircle%20cx='537.8'%20cy='42.8'%20r='0.90'%20fill='%23ffffff'%20opacity='0.55'/%3E%3Ccircle%20cx='718.1'%20cy='44.1'%20r='2.10'%20fill='%23ffffff'%20opacity='0.35'/%3E%3Ccircle%20cx='813.3'%20cy='53.2'%20r='1.90'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='890.9'%20cy='61.5'%20r='1.70'%20fill='%23ffffff'%20opacity='0.28'/%3E%3Ccircle%20cx='956.2'%20cy='71.0'%20r='1.50'%20fill='%23ffffff'%20opacity='0.42'/%3E%3Ccircle%20cx='1014.6'%20cy='80.6'%20r='1.30'%20fill='%23ffffff'%20opacity='0.55'/%3E%3Ccircle%20cx='1071.1'%20cy='88.9'%20r='1.10'%20fill='%23ffffff'%20opacity='0.35'/%3E%3Ccircle%20cx='1131.2'%20cy='94.6'%20r='0.90'%20fill='%23ffffff'%20opacity='0.48'/%3E%3C/svg%3E");
+  --sea-tile-near: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%201200%20200'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='rgba(255,255,255,0.55)'/%3E%3Cstop%20offset='0.3'%20stop-color='rgba(147,197,253,0.42)'/%3E%3Cstop%20offset='1'%20stop-color='rgba(96,165,250,0.30)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100%20L1200%20200%20L0%20200%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100'%20fill='none'%20stroke='rgba(255,255,255,0.80)'%20stroke-width='1.6'/%3E%3Ccircle%20cx='35.9'%20cy='98.2'%20r='0.90'%20fill='%23ffffff'%20opacity='0.38'/%3E%3Ccircle%20cx='99.6'%20cy='93.4'%20r='2.10'%20fill='%23ffffff'%20opacity='0.57'/%3E%3Ccircle%20cx='157.3'%20cy='85.5'%20r='1.90'%20fill='%23ffffff'%20opacity='0.76'/%3E%3Ccircle%20cx='214.1'%20cy='75.7'%20r='1.70'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='275.2'%20cy='65.3'%20r='1.50'%20fill='%23ffffff'%20opacity='0.66'/%3E%3Ccircle%20cx='346.0'%20cy='55.4'%20r='1.30'%20fill='%23ffffff'%20opacity='0.38'/%3E%3Ccircle%20cx='431.8'%20cy='47.5'%20r='1.10'%20fill='%23ffffff'%20opacity='0.57'/%3E%3Ccircle%20cx='537.8'%20cy='42.8'%20r='0.90'%20fill='%23ffffff'%20opacity='0.76'/%3E%3Ccircle%20cx='718.1'%20cy='44.1'%20r='2.10'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='813.3'%20cy='53.2'%20r='1.90'%20fill='%23ffffff'%20opacity='0.66'/%3E%3Ccircle%20cx='890.9'%20cy='61.5'%20r='1.70'%20fill='%23ffffff'%20opacity='0.38'/%3E%3Ccircle%20cx='956.2'%20cy='71.0'%20r='1.50'%20fill='%23ffffff'%20opacity='0.57'/%3E%3Ccircle%20cx='1014.6'%20cy='80.6'%20r='1.30'%20fill='%23ffffff'%20opacity='0.76'/%3E%3Ccircle%20cx='1071.1'%20cy='88.9'%20r='1.10'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='1131.2'%20cy='94.6'%20r='0.90'%20fill='%23ffffff'%20opacity='0.66'/%3E%3C/svg%3E");
+}
+
+body[data-ds-dark-theme] {
+  --sea-tile-far: url("Ddata:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%201200%20200'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='rgba(255,255,255,0.70)'/%3E%3Cstop%20offset='0.3'%20stop-color='rgba(219,234,254,0.50)'/%3E%3Cstop%20offset='1'%20stop-color='rgba(191,219,254,0.34)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100%20L1200%20200%20L0%20200%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100'%20fill='none'%20stroke='rgba(255,255,255,0.75)'%20stroke-width='1.6'/%3E%3Ccircle%20cx='35.9'%20cy='98.2'%20r='0.90'%20fill='%23ffffff'%20opacity='0.28'/%3E%3Ccircle%20cx='99.6'%20cy='93.4'%20r='2.10'%20fill='%23ffffff'%20opacity='0.42'/%3E%3Ccircle%20cx='157.3'%20cy='85.5'%20r='1.90'%20fill='%23ffffff'%20opacity='0.55'/%3E%3Ccircle%20cx='214.1'%20cy='75.7'%20r='1.70'%20fill='%23ffffff'%20opacity='0.35'/%3E%3Ccircle%20cx='275.2'%20cy='65.3'%20r='1.50'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='346.0'%20cy='55.4'%20r='1.30'%20fill='%23ffffff'%20opacity='0.28'/%3E%3Ccircle%20cx='431.8'%20cy='47.5'%20r='1.10'%20fill='%23ffffff'%20opacity='0.42'/%3E%3Ccircle%20cx='537.8'%20cy='42.8'%20r='0.90'%20fill='%23ffffff'%20opacity='0.55'/%3E%3Ccircle%20cx='718.1'%20cy='44.1'%20r='2.10'%20fill='%23ffffff'%20opacity='0.35'/%3E%3Ccircle%20cx='813.3'%20cy='53.2'%20r='1.90'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='890.9'%20cy='61.5'%20r='1.70'%20fill='%23ffffff'%20opacity='0.28'/%3E%3Ccircle%20cx='956.2'%20cy='71.0'%20r='1.50'%20fill='%23ffffff'%20opacity='0.42'/%3E%3Ccircle%20cx='1014.6'%20cy='80.6'%20r='1.30'%20fill='%23ffffff'%20opacity='0.55'/%3E%3Ccircle%20cx='1071.1'%20cy='88.9'%20r='1.10'%20fill='%23ffffff'%20opacity='0.35'/%3E%3Ccircle%20cx='1131.2'%20cy='94.6'%20r='0.90'%20fill='%23ffffff'%20opacity='0.48'/%3E%3C/svg%3E");
+  --sea-tile-near: url("Ddata:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%201200%20200'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='rgba(255,255,255,0.55)'/%3E%3Cstop%20offset='0.3'%20stop-color='rgba(147,197,253,0.42)'/%3E%3Cstop%20offset='1'%20stop-color='rgba(96,165,250,0.30)'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100%20L1200%20200%20L0%20200%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M0%20100%20C200%20100%20250%2046%20600%2046%20C950%2046%201000%20100%201200%20100'%20fill='none'%20stroke='rgba(255,255,255,0.80)'%20stroke-width='1.6'/%3E%3Ccircle%20cx='35.9'%20cy='98.2'%20r='0.90'%20fill='%23ffffff'%20opacity='0.38'/%3E%3Ccircle%20cx='99.6'%20cy='93.4'%20r='2.10'%20fill='%23ffffff'%20opacity='0.57'/%3E%3Ccircle%20cx='157.3'%20cy='85.5'%20r='1.90'%20fill='%23ffffff'%20opacity='0.76'/%3E%3Ccircle%20cx='214.1'%20cy='75.7'%20r='1.70'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='275.2'%20cy='65.3'%20r='1.50'%20fill='%23ffffff'%20opacity='0.66'/%3E%3Ccircle%20cx='346.0'%20cy='55.4'%20r='1.30'%20fill='%23ffffff'%20opacity='0.38'/%3E%3Ccircle%20cx='431.8'%20cy='47.5'%20r='1.10'%20fill='%23ffffff'%20opacity='0.57'/%3E%3Ccircle%20cx='537.8'%20cy='42.8'%20r='0.90'%20fill='%23ffffff'%20opacity='0.76'/%3E%3Ccircle%20cx='718.1'%20cy='44.1'%20r='2.10'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='813.3'%20cy='53.2'%20r='1.90'%20fill='%23ffffff'%20opacity='0.66'/%3E%3Ccircle%20cx='890.9'%20cy='61.5'%20r='1.70'%20fill='%23ffffff'%20opacity='0.38'/%3E%3Ccircle%20cx='956.2'%20cy='71.0'%20r='1.50'%20fill='%23ffffff'%20opacity='0.57'/%3E%3Ccircle%20cx='1014.6'%20cy='80.6'%20r='1.30'%20fill='%23ffffff'%20opacity='0.76'/%3E%3Ccircle%20cx='1071.1'%20cy='88.9'%20r='1.10'%20fill='%23ffffff'%20opacity='0.48'/%3E%3Ccircle%20cx='1131.2'%20cy='94.6'%20r='0.90'%20fill='%23ffffff'%20opacity='0.66'/%3E%3C/svg%3E");
+}
+
+[data-phase='active']::before,
+[data-phase='active']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: -1;
+  width: 200%;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 50% 100%;
+  animation-name: sea-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* 远层：更高、更淡、更慢 */
+[data-phase='active']::before {
+  height: 38vh;
+  background-image: var(--sea-tile-far);
+  animation-duration: calc(40s / var(--sea-speed, 1));
+  opacity: 0.85;
+}
+
+/* 近层：更低、更实、更快 */
+[data-phase='active']::after {
+  height: 26vh;
+  background-image: var(--sea-tile-near);
+  animation-duration: calc(24s / var(--sea-speed, 1));
+}
+
+@keyframes sea-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* 2.2 输入区底部的遮挡渐变改成海洋底色。
+ * 宿主原来是从 transparent 渐到 bg-base，用来盖住滚到输入框下面的消息；
+ * 换成底部海色之后，既继续遮挡内容，又不会在海底切出一条白边。 */
+/* 宿主这条规则是 `.wSkVaW_root[data-phase=active] .wSkVaW_composerSeat`（0,3,0）；
+ * 这里用两个属性选择器把特异性抬到 (0,3,1)，不依赖源码顺序。 */
+html [data-phase='active'] [data-conversation-region='composer'][data-composer-seat] {
+  background: linear-gradient(180deg, transparent 0, var(--abyss-a-occluder) 36px);
+}
+
+/* 2.3 对话里的输入卡也换成毛玻璃（比 hero 更克制：底色更实、模糊更小），
+ * 让"下沉毛玻璃"在整场对话里延续。 */
+/* 刻意不给这张卡加 backdrop-filter：输入卡是若干 position:fixed 弹出层的祖先，
+ * backdrop-filter 会让它变成这些后代的包含块（弹出层会错位）。这里用「半透明 +
+ * 描边 + 悬浮投影」拿到玻璃质感，不引入包含块风险，也省掉逐帧重模糊的开销。 */
+/* 亚克力：52% 透明底 + 静态磨砂颗粒 + 1px 内高光 + 内描边。
+ * 不用 backdrop-filter：这张卡是若干 position:fixed 弹出层的祖先，而且
+ * 底下是流动的海面，逐帧回读模糊会把帧率打下来。 */
+html [data-phase='active'] [data-composer-card] {
+  border: 0.5px solid var(--abyss-a-card-edge);
+  border-radius: 22px;
+  background-color: color-mix(in srgb, var(--dsw-specific-input-major, #fff) 52%, transparent);
+  background-image: var(--abyss-noise);
+  box-shadow:
+    inset 0 1px 0 var(--abyss-a-card-rim),
+    inset 0 0 0 0.5px var(--abyss-a-card-edge),
+    inset 0 -10px 22px -18px var(--abyss-a-bubble-shadow),
+    0 18px 44px -28px var(--abyss-a-bubble-shadow);
+  transition:
+    box-shadow 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html [data-phase='active'] [data-composer-card]:focus-within {
+  border-color: rgba(96, 165, 250, 0.36);
+  box-shadow:
+    0 22px 52px -28px var(--abyss-a-bubble-shadow),
+    0 0 0 0.5px rgba(96, 165, 250, 0.2);
+}
+
+/* 发送键：与欢迎页同一套品牌蓝渐变 + 亚克力高光。 */
+html [data-phase='active'] [data-composer-card] [class*='_primary'] {
+  background: linear-gradient(160deg, var(--abyss-a-accent-a), var(--abyss-a-accent-b));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 8px 18px -8px rgba(36, 86, 216, 0.72);
+}
+
+html [data-phase='active'] [data-composer-card] [class*='_primary']:hover:not(:disabled) {
+  background: linear-gradient(160deg, var(--abyss-a-accent-hover-a), var(--abyss-a-accent-hover-b));
+}
+
+/* ── 3. 对比度守卫：用户气泡在任何海底色上都保形 ───────────────────────── */
+/* 气泡底色本身就是浅蓝（--dsw-specific-bubble），一旦背景也偏蓝就会糊在一起；
+ * 一圈发丝描边 + 一点点投影能在不改变宿主配色的前提下把边界重新划出来。 */
+/* 气泡：把宿主的实色底改成半透明亚克力，让背后的海浪与光影透上来；
+ * 用发丝描边 + 内高光 + 投影保持边界与阅读对比度（不改文字颜色）。 */
+[data-conversation-region='chat'] [class*='_bubble'] {
+  background-color: color-mix(in srgb, var(--dsw-specific-bubble) 54%, transparent);
+  background-image: var(--abyss-noise);
+  box-shadow:
+    inset 0 1px 0 var(--abyss-a-card-rim),
+    0 0 0 0.5px var(--abyss-a-bubble-edge),
+    0 10px 26px -18px var(--abyss-a-bubble-shadow);
+}
+
+/* 正文区不要有任何强色块：把聊天滚动区显式声明为透明，
+ * 让海洋只从根节点的背景 + 两个波浪层透上来。 */
+[data-conversation-region='chat'] [data-conversation-scroll] {
+  background: transparent;
+}
+
+/* ── 4. 左侧边栏：潜水艇舷窗 ───────────────────────────────────────────── */
+/* 目标元素是应用外壳的侧栏列（CSS Modules 类 pI_x6G_sidebarCol）。宿主的
+ * `[data-platform=darwin] .sidebarCol` 也是 (0,2,0)，所以这里用「两个属性选择器」
+ * 把特异性抬到 (0,2,1)，既不依赖源码顺序，也不写 !important。 */
+div[class*='sidebarCol'][class] {
+  --sb-1: #f1f7ff;
+  --sb-2: #e7f1fd;
+  --sb-3: #dbebfb;
+  --sb-glow: rgba(255, 255, 255, 0.95);
+  --sb-porthole: rgba(255, 255, 255, 0.85);
+  --sb-bottom: rgba(23, 63, 150, 0.05);
+  --sb-edge: rgba(96, 165, 250, 0.26);
+  --sb-vignette: rgba(23, 63, 150, 0.1);
+  --sb-line: rgba(37, 99, 235, 0.055);
+
+  position: relative;
+  isolation: isolate;
+  border-right-color: var(--sb-edge);
+  background:
+    radial-gradient(120% 30% at 50% -8%, var(--sb-glow), transparent 68%),
+    linear-gradient(180deg, var(--sb-1) 0%, var(--sb-2) 44%, var(--sb-3) 100%);
+  box-shadow:
+    inset -1px 0 0 var(--sb-edge),
+    inset 0 0 120px -46px var(--sb-vignette);
+}
+
+body[data-ds-dark-theme] div[class*='sidebarCol'][class] {
+  --sb-1: #0c1724;
+  --sb-2: #0a1421;
+  --sb-3: #070f1a;
+  --sb-glow: rgba(96, 165, 250, 0.16);
+  --sb-porthole: rgba(96, 165, 250, 0.12);
+  --sb-bottom: rgba(0, 0, 0, 0.42);
+  --sb-edge: rgba(96, 165, 250, 0.2);
+  --sb-vignette: rgba(0, 0, 0, 0.55);
+  --sb-line: rgba(147, 197, 253, 0.05);
+}
+
+/* 内层侧栏 root（hHd-Xa_root）自己有一层 sidebar-fill 平涂，必须让出底色。
+ * 用槽锚点 + 子代选择器定位，不依赖哈希类名。 */
+div[class*='sidebarCol'][class] > [data-slot='sidebar'] > * {
+  background-color: transparent;
+}
+
+/* 列表底部那 24px 渐隐原本渐到 sidebar-fill，这里改成渐到侧栏渐变的下半部。 */
+div[class*='sidebarCol'][class] [class*='_fade'] {
+  background: linear-gradient(to bottom, transparent, var(--sb-2));
+}
+
+/* 舷窗的两层光：顶部一道水体透光，底部一圈深度阴影。 */
+div[class*='sidebarCol'][class]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(72% 30% at 50% 3%, var(--sb-porthole), transparent 74%),
+    radial-gradient(130% 44% at 50% 106%, var(--sb-bottom), transparent 78%);
+}
+
+/* 细微波纹质感：极低透明度的斜向水纹，极慢横移（只用 transform）。 */
+div[class*='sidebarCol'][class]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: -1;
+  width: 200%;
+  height: 58%;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    112deg,
+    transparent 0 26px,
+    var(--sb-line) 26px 27px,
+    transparent 27px 52px
+  );
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 42%, #000 74%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent, #000 42%, #000 74%, transparent 100%);
+  animation: sb-waterline 96s linear infinite;
+}
+
+@keyframes sb-waterline {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  div[class*='sidebarCol'][class]::after {
+    will-change: transform;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  div[class*='sidebarCol'][class]::after {
+    animation: none;
+    will-change: auto;
+  }
+
+  [data-phase='active']::before,
+  [data-phase='active']::after {
+    animation: none;
+  }
+
+  [data-content-phase='active']::before,
+  html [data-phase='active'] [data-composer-card] {
+    transition: none;
+  }
+}
+
+/* ── 5. 思考 / 流式输出的"深潜"时刻 ─────────────────────────────────────── */
+/* 宿主在流式输出时会给两个元素打上 `data-streaming`：
+ *   - 助手的 markdown 根节点；
+ *   - 推理（Thinking）折叠行的小结。
+ * 于是"是否有东西在思考"是一个纯 CSS 可判定的状态，不需要读 DOM。
+ * 这里只做两件事：底部深水光缓缓亮起 + 推理正文加一层极淡的水色。 */
+
+[data-content-phase='active'] {
+  isolation: isolate;
+}
+
+[data-content-phase='active']::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8%;
+  z-index: -1;
+  width: 124%;
+  height: 48%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 100%, var(--abyss-a-think-glow), transparent 68%);
+  opacity: 0;
+  transition: opacity 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 模型正在输出 / 正在思考：海沟底部透出一层冷光。
+ * [data-chat-running] 是宿主「整轮在跑」的显式钩子，一轮结束即消失。 */
+[data-content-phase='active']:has([data-chat-running])::before,
+[data-content-phase='active']:has([data-streaming])::before {
+  opacity: 1;
+}
+
+/* 推理正文（展开后的 thinkBody）铺一层从左侧渗出的水色，
+ * 让"思考"在视觉上像是潜到更深的一层水域。 */
+[data-content-phase='active'] [class*='_thinkBody'] {
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    var(--abyss-a-think-tint, rgba(147, 197, 253, 0.12)) 0%,
+    transparent 52%
+  );
+}
+
+/* ── 7. 推理强度滑块：独立的大号深海胶囊 ───────────────────────────────── */
+/* 尺寸刻意和输入卡同量级：46px 高、宽度随输入卡 86%（上限 860），
+ * 8px 粗轨 + 24px 大圆点 + 15px 数值，拖拽手感优先。 */
+.dsh-effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  height: 46px;
+  padding: 0 22px;
+  border: 0.5px solid var(--abyss-glass-border);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-base) 46%, transparent);
+  background-image: var(--abyss-noise);
+  box-shadow:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    inset 0 -14px 26px -22px rgba(23, 63, 150, 0.4),
+    0 18px 38px -26px var(--abyss-glass-drop),
+    0 2px 8px -6px rgba(23, 63, 150, 0.3);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  line-height: 1;
+  user-select: none;
+  transition:
+    box-shadow 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dsh-effort:hover {
+  border-color: color-mix(in srgb, var(--abyss-glass-border) 60%, #6aa8ff);
+  box-shadow:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    inset 0 -14px 26px -22px rgba(23, 63, 150, 0.4),
+    0 22px 44px -26px var(--abyss-glass-drop),
+    0 0 22px -10px rgba(96, 165, 250, 0.5);
+}
+
+/* 拖动时整条胶囊发光，明确"这个控件正在被操作" */
+.dsh-effort:focus-within {
+  border-color: color-mix(in srgb, var(--abyss-glass-border) 40%, #6aa8ff);
+  box-shadow:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    0 22px 48px -26px var(--abyss-glass-drop),
+    0 0 0 3px rgba(96, 165, 250, 0.16),
+    0 0 30px -8px rgba(96, 165, 250, 0.55);
+}
+
+.dsh-effort__caption {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.dsh-effort__range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 80px;
+  height: 36px;
+  margin: 0;
+  background: transparent;
+  cursor: grab;
+  outline: none;
+}
+
+.dsh-effort__range:active {
+  cursor: grabbing;
+}
+
+/* 轨道：8px 粗，内嵌高光 + 外发光，填充段是青→品牌蓝渐变 */
+.dsh-effort__range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent);
+  background-image: linear-gradient(
+    90deg,
+    var(--effort-fill-a, #7cc4ff) 0%,
+    var(--effort-fill-b, #2b6be0) var(--effort-progress, 50%),
+    transparent var(--effort-progress, 50%)
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.26),
+    0 0 16px -4px rgba(59, 130, 246, 0.55);
+}
+
+/* 圆点：24px，径向高光 + 蓝环 + 投影，按下有回弹 */
+.dsh-effort__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 26%, #ffffff 0%, #cfe4ff 34%, #6aa8ff 68%, #2b6be0 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 0 0 3.5px rgba(59, 130, 246, 0.24),
+    0 3px 10px -1px rgba(23, 63, 150, 0.55),
+    inset 0 1px 2px rgba(255, 255, 255, 0.95);
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.12s ease;
+}
+
+.dsh-effort__range:hover::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 0 0 5px rgba(96, 165, 250, 0.26),
+    0 4px 14px -1px rgba(23, 63, 150, 0.6),
+    inset 0 1px 2px rgba(255, 255, 255, 1);
+}
+
+.dsh-effort__range:active::-webkit-slider-thumb {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 0 0 6px rgba(96, 165, 250, 0.3),
+    0 6px 18px -2px rgba(23, 63, 150, 0.7),
+    inset 0 1px 2px rgba(255, 255, 255, 1);
+}
+
+.dsh-effort__range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 0 0 4px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)),
+    0 4px 14px -1px rgba(23, 63, 150, 0.6),
+    inset 0 1px 2px rgba(255, 255, 255, 1);
+}
+
+.dsh-effort__range::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.34);
+}
+
+.dsh-effort__range::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--effort-fill-a, #7cc4ff), var(--effort-fill-b, #2b6be0));
+  box-shadow: 0 0 16px -4px rgba(59, 130, 246, 0.55);
+}
+
+.dsh-effort__range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 26%, #ffffff 0%, #cfe4ff 34%, #6aa8ff 68%, #2b6be0 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 0 0 3.5px rgba(59, 130, 246, 0.24),
+    0 3px 10px -1px rgba(23, 63, 150, 0.55);
+}
+
+.dsh-effort__value {
+  flex: none;
+  min-width: 2.8em;
+  text-align: center;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-effort__speed {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-ds-dark-theme] .dsh-effort {
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-base) 52%, transparent);
+  --effort-fill-a: #9ccbff;
+  --effort-fill-b: #2f6ae0;
+}
+
+/* ── 8. 悬浮胶囊：坐在输入卡上方，独立一行 ─────────────────────────────── */
+.dsh-effort-dock {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+}
+
+.dsh-effort-dock .dsh-effort {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .dsh-effort {
+    height: 42px;
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .dsh-effort__caption {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  .dsh-effort__range::-webkit-slider-runnable-track {
+    height: 7px;
+  }
+
+  .dsh-effort__range::-webkit-slider-thumb {
+    width: 21px;
+    height: 21px;
+    margin-top: -7px;
+  }
+
+  .dsh-effort__value {
+    font-size: 14px;
+    min-width: 2.4em;
+  }
+
+  .dsh-effort__speed {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-effort,
+  .dsh-effort__range::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+
+/* ── 9. 独立整行（宿主 conversation.input.dock 条目） ────────────────────── */
+/* 这一行是宿主 composer 的真 Flex 行：位于「工作区/预设」行与输入卡之间，
+ * 宽度与输入卡一致，上下由 composer 的 gap 提供呼吸间距。 */
+.dsh-effort-row {
+  display: none;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 var(--dsh-composer-side-clearance);
+}
+
+/* 只在欢迎页出现；聊天进行中不占垂直空间。 */
+[data-content-phase='hero'] .dsh-effort-row {
+  display: block;
+  /* 与下方输入卡再拉开一点（composer 自身还有 8px gap） */
+  margin-bottom: 6px;
+}
+
+.dsh-effort-row .dsh-effort {
+  width: 100%;
+}
+
+/* 真正的整行出现后，隐藏兜底的浮层版，避免两个滑块。 */
+[data-conversation-content]:has([data-slot='conversation.input.dock'] .dsh-effort-row) .dsh-effort-dock {
+  display: none;
+}

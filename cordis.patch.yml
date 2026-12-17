@@ -1,0 +1,12 @@
+# @hcw312/dsh-ocean-wave-theme —— DSH Web 全场景海洋主题插件。
+#
+# 这一行只挂载插件本体。真正的工作全部在 Client 半：
+#   - 往 conversation.hero.brand.mark 槽位注册「鲸鱼」组件（内联标记 + 整页舞台）；
+#   - 往 conversation.input.dock 注册独立的强度滑块行；
+#   - 在 <head> 注入样式表，把深海主题铺满欢迎页/对话/思考态与左侧边栏。
+#
+# Host 半（lib/index.js）保持空实现：不碰会话数据、不上报数据、不改系统提示。
+# 卸载方式：从 profile 的 bundles 列表移除本包，或删除这一行。
+- insert:
+    - id: dsh-ocean-wave-theme
+      name: '@hcw312/dsh-ocean-wave-theme'

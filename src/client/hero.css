@@ -1,0 +1,674 @@
+/* ============================================================================
+ * dsh-ocean-wave-theme · 深海鲸鱼主题
+ *
+ * 作用范围：仅「空白会话」的 hero 阶段（[data-content-phase="hero"]），
+ * 聊天进行中的 active 阶段完全不受影响。
+ *
+ * 性能约定：
+ *   1. 所有持续动效只改变 transform / opacity（合成器线程完成，不触发布局与绘制）；
+ *   2. 全页没有任何 filter / blur：玻璃感靠半透明 + SVG 噪声颗粒 + 边缘高光，
+ *      不要求浏览器逐帧回读背景；鲸鱼阴影用径向渐变代替 filter；
+ *   3. 动画层数固定、DOM 节点数固定，不随窗口尺寸或数据增长；
+ *   4. prefers-reduced-motion: reduce 时全部动画静止。
+ *
+ * 挂钩都是宿主自带的语义属性（data-content-phase / data-conversation-scroll /
+ * data-composer-card ...），不依赖哈希类名。
+ * ========================================================================== */
+
+/* ── 调色板：浅色（蓝白海面） ─────────────────────────────────────────── */
+[data-phase='hero'] {
+  --abyss-s1: #ffffff;
+  --abyss-s2: #f5faff;
+  --abyss-s3: #e8f2fe;
+  --abyss-s4: #d7e7fa;
+
+  --abyss-glow: rgba(96, 165, 250, 0.3);
+  --abyss-glow-2: rgba(59, 130, 246, 0.18);
+  --abyss-ray: rgba(191, 219, 254, 0.5);
+
+  /* 每条波浪三层色：浪尖高光 → 浪身 → 深处，用明度差做 3D 光照 */
+  --abyss-wave-1a: rgba(255, 255, 255, 0.95);
+  --abyss-wave-1b: rgba(226, 238, 255, 0.72);
+  --abyss-wave-1c: rgba(199, 219, 246, 0.5);
+  --abyss-wave-2a: rgba(224, 238, 255, 0.9);
+  --abyss-wave-2b: rgba(147, 197, 253, 0.55);
+  --abyss-wave-2c: rgba(96, 165, 250, 0.38);
+  --abyss-wave-3a: rgba(196, 222, 255, 0.8);
+  --abyss-wave-3b: rgba(96, 165, 250, 0.52);
+  --abyss-wave-3c: rgba(37, 99, 235, 0.34);
+  --abyss-fog: rgba(255, 255, 255, 0.6);
+  --abyss-horizon: rgba(147, 197, 253, 0.55);
+
+  --abyss-whale-a: #a9cdfd;
+  --abyss-whale-b: #3b82f6;
+  --abyss-whale-c: #1d4ed8;
+  --abyss-bubble: rgba(255, 255, 255, 0.92);
+  --abyss-drift: rgba(37, 99, 235, 0.16);
+
+  --abyss-glass-tint: color-mix(in srgb, var(--dsw-specific-input-major, #fff) 52%, transparent);
+  --abyss-glass-border: rgba(96, 165, 250, 0.3);
+  --abyss-glass-edge: rgba(255, 255, 255, 0.7);
+  --abyss-glass-rim: rgba(255, 255, 255, 0.92);
+  --abyss-glass-drop: rgba(23, 63, 150, 0.42);
+  --abyss-glass-drop-soft: rgba(23, 63, 150, 0.22);
+  --abyss-glass-shadow:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    0 30px 70px -34px var(--abyss-glass-drop),
+    0 10px 26px -16px var(--abyss-glass-drop-soft);
+  --abyss-glass-shadow-hover:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    0 38px 84px -34px var(--abyss-glass-drop),
+    0 12px 30px -16px var(--abyss-glass-drop-soft);
+  --abyss-accent-a: #4f8dff;
+  --abyss-accent-b: #2456d8;
+  --abyss-accent-hover-a: #6ba1ff;
+  --abyss-accent-hover-b: #2f66e8;
+  --abyss-headline-glow: none;
+  --abyss-vignette: rgba(23, 63, 150, 0.07);
+}
+
+/* ── 调色板：深色（深海） ─────────────────────────────────────────────── */
+body[data-ds-dark-theme] [data-phase='hero'] {
+  --abyss-s1: #070c15;
+  --abyss-s2: #0a1220;
+  --abyss-s3: #0d1b2f;
+  --abyss-s4: #102542;
+
+  --abyss-glow: rgba(56, 116, 220, 0.26);
+  --abyss-glow-2: rgba(37, 99, 235, 0.24);
+  --abyss-ray: rgba(96, 165, 250, 0.11);
+
+  --abyss-wave-1a: rgba(64, 112, 172, 0.5);
+  --abyss-wave-1b: rgba(26, 52, 88, 0.85);
+  --abyss-wave-1c: rgba(11, 25, 43, 0.95);
+  --abyss-wave-2a: rgba(64, 128, 232, 0.42);
+  --abyss-wave-2b: rgba(24, 60, 112, 0.8);
+  --abyss-wave-2c: rgba(9, 21, 37, 0.95);
+  --abyss-wave-3a: rgba(120, 180, 255, 0.42);
+  --abyss-wave-3b: rgba(32, 84, 165, 0.62);
+  --abyss-wave-3c: rgba(5, 14, 26, 0.96);
+  --abyss-fog: rgba(10, 24, 44, 0.5);
+  --abyss-horizon: rgba(96, 165, 250, 0.34);
+
+  --abyss-whale-a: #cfe4ff;
+  --abyss-whale-b: #5f9dff;
+  --abyss-whale-c: #1e4dbd;
+  --abyss-bubble: rgba(191, 219, 254, 0.7);
+  --abyss-drift: rgba(147, 197, 253, 0.14);
+
+  --abyss-glass-tint: color-mix(in srgb, var(--dsw-specific-input-major, #232324) 46%, transparent);
+  --abyss-glass-border: rgba(147, 197, 253, 0.26);
+  --abyss-glass-edge: rgba(191, 219, 254, 0.26);
+  --abyss-glass-rim: rgba(219, 234, 254, 0.26);
+  --abyss-glass-drop: rgba(2, 10, 30, 0.8);
+  --abyss-glass-drop-soft: rgba(2, 10, 30, 0.55);
+  --abyss-glass-shadow:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    0 34px 80px -34px var(--abyss-glass-drop),
+    0 10px 30px -16px var(--abyss-glass-drop-soft),
+    0 0 48px -20px rgba(59, 130, 246, 0.3);
+  --abyss-glass-shadow-hover:
+    inset 0 1px 0 var(--abyss-glass-rim),
+    inset 0 0 0 0.5px var(--abyss-glass-edge),
+    0 42px 92px -34px var(--abyss-glass-drop),
+    0 12px 34px -16px var(--abyss-glass-drop-soft),
+    0 0 64px -18px rgba(59, 130, 246, 0.42);
+  --abyss-accent-a: #7fb2ff;
+  --abyss-accent-b: #2f6ae0;
+  --abyss-accent-hover-a: #96c1ff;
+  --abyss-accent-hover-b: #3d7bf5;
+  --abyss-headline-glow: 0 0 30px rgba(96, 165, 250, 0.28);
+  --abyss-vignette: rgba(0, 0, 0, 0.4);
+}
+
+/* ── 1. 海面：整块会话区（含标题栏）背景 ──────────────────────────────── */
+html [data-phase='hero'] {
+  background:
+    radial-gradient(88% 52% at 50% 30%, var(--abyss-glow), transparent 70%),
+    radial-gradient(124% 46% at 50% 104%, var(--abyss-glow-2), transparent 72%),
+    linear-gradient(
+      180deg,
+      var(--abyss-s1) 0%,
+      var(--abyss-s2) 32%,
+      var(--abyss-s3) 66%,
+      var(--abyss-s4) 100%
+    );
+  background-repeat: no-repeat;
+  isolation: isolate;
+}
+
+/* 深色下标题带一点水下冷光，浅色下保持原样。 */
+body[data-ds-dark-theme] [data-content-phase='hero'] [class*='_headline'] {
+  text-shadow: var(--abyss-headline-glow);
+}
+
+/* ── 2. 输入区下沉到底部 ───────────────────────────────────────────────── */
+/* 宿主用 `.root[data-phase=hero] :where(:scope,*) .scrollBody{justify-content:center}`
+ * 把整簇内容垂直居中；这里只正交地改掉这一个分布方式，因此用 !important
+ * 而不是堆叠选择器 —— 目标属性唯一，影响面可控。
+ *
+ * 注意选择器必须是「后代」而不是「直接子代」：从 0.3.0-rc.3 起，宿主新增的
+ * brand-official 插件会渲染 `conversation.hero.frame` 槽位，在滚动容器外面
+ * 插入若干 `display:contents` 的包装层（canvas + layer）。直接子代选择器
+ * `A > B` 在那些版本里匹配不到，输入框会退回宿主默认的垂直居中。 */
+[data-content-phase='hero'] [data-conversation-scroll] {
+  justify-content: flex-end !important;
+}
+
+/* 卡片再离底边一点点，形成“停泊”而不是“贴底”的感觉。
+ * 注意：这里刻意不给 composerSeat 挂 transform 动画 —— 舞台是它的绝对定位
+ * 后代，任何 transform 都会让 seat 临时变成舞台的包含块，动画结束再弹回去，
+ * 画面会“跳”一下。入场感交给舞台自己的 1.5s 淡入。 */
+[data-content-phase='hero'] [data-composer-seat] {
+  padding-bottom: clamp(2px, 1.2vh, 18px);
+}
+
+/* ── 3. 毛玻璃输入卡 ───────────────────────────────────────────────────── */
+/* 亚克力（acrylic）而不是毛玻璃：不给输入卡加 backdrop-filter —— 它会逼浏览器
+ * 每帧回读并模糊“正在流动的海面”，是上一版掉帧的头号元凶。这里用
+ *   半透明底色 + 静态磨砂颗粒（SVG 噪声，一次光栅化）+ 1px 内高光 + 内描边
+ * 拿到同样的通透质感，成本几乎为零，而且能**看清水下的浪**。 */
+[data-content-phase='hero'] [data-composer-card] {
+  border: 0.5px solid var(--abyss-glass-border);
+  border-radius: 24px;
+  background-color: var(--abyss-glass-tint);
+  background-image: var(--abyss-noise);
+  box-shadow: var(--abyss-glass-shadow);
+  transition:
+    box-shadow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 顶边高光：玻璃的“厚度” */
+[data-content-phase='hero'] [data-composer-card]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--abyss-glass-edge), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* 宿主在“请选择工作区”状态下自己画虚线框，这里把圆角对齐到新外壳。 */
+[data-content-phase='hero'] [data-composer-card]::after {
+  border-radius: 24px;
+}
+
+[data-content-phase='hero'] [data-composer-card]:hover {
+  box-shadow: var(--abyss-glass-shadow-hover);
+  border-color: color-mix(in srgb, var(--abyss-glass-border) 65%, var(--abyss-accent-a));
+  transform: translate3d(0, -1px, 0);
+}
+
+[data-content-phase='hero'] [data-composer-card]:focus-within {
+  box-shadow: var(--abyss-glass-shadow-hover);
+  border-color: color-mix(in srgb, var(--abyss-glass-border) 45%, var(--abyss-accent-a));
+}
+
+/* 发送键：同一套蓝色渐变，让焦点动作有品牌感。
+ * 宿主的 :hover 规则是 (0,3,0)，这里必须自己补一条更高特异性的 hover，
+ * 否则按钮的按压反馈会消失。 */
+[data-content-phase='hero'] [data-composer-card] [class*='_primary'] {
+  background: linear-gradient(160deg, var(--abyss-accent-a), var(--abyss-accent-b));
+  box-shadow: 0 8px 18px -8px rgba(36, 86, 216, 0.75);
+}
+
+[data-content-phase='hero'] [data-composer-card] [class*='_primary']:hover:not(:disabled) {
+  background: linear-gradient(160deg, var(--abyss-accent-hover-a), var(--abyss-accent-hover-b));
+}
+
+[data-content-phase='hero'] [data-composer-card] [class*='_primary']:active:not(:disabled) {
+  background: linear-gradient(160deg, var(--abyss-accent-b), var(--abyss-accent-a));
+}
+
+/* 0.3.0-rc.x 起宿主新增官方“像素鲸鱼”背景层（brand-official 的像素 canvas，
+ * 用 `data-home-whale` 标记、opacity ~.18、z-index -1）。它和主题自己的鲸鱼
+ * 重叠成两头鲸，主题激活时在 hero 阶段把它隐藏；其它场景与其它插件不受影响。 */
+[data-content-phase='hero'] [data-home-whale] {
+  display: none !important;
+}
+
+/* ── 4. 鲸鱼舞台 ──────────────────────────────────────────────────────── */
+/* 舞台以“定位祖先是会话主体”为锚点铺满整块会话区；父级已由宿主设为
+ * position:relative，这里不参与任何布局，pointer-events 全关。 */
+.dsh-abyss-stage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding-bottom: clamp(48px, 13vh, 150px);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  animation: abyss-fade-in 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.05s forwards;
+}
+
+.dsh-abyss-stage *,
+.dsh-abyss-stage *::before,
+.dsh-abyss-stage *::after {
+  pointer-events: none;
+}
+
+@keyframes abyss-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* 四周压暗一点，把视线收束到中间：深海感的一半来自这层影调。 */
+.dsh-abyss-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  background: radial-gradient(
+    128% 96% at 50% 42%,
+    transparent 52%,
+    var(--abyss-vignette) 100%
+  );
+}
+
+/* 4.1 斜射光带（水面光） */
+.dsh-abyss-rays {
+  position: absolute;
+  top: -18%;
+  left: -12%;
+  width: 124%;
+  height: 82%;
+  background: linear-gradient(
+    104deg,
+    transparent 16%,
+    var(--abyss-ray) 25%,
+    transparent 32%,
+    transparent 45%,
+    var(--abyss-ray) 53%,
+    transparent 60%,
+    transparent 72%,
+    var(--abyss-ray) 79%,
+    transparent 86%
+  );
+  opacity: 0.55;
+  animation: abyss-ray-sway 26s ease-in-out infinite alternate;
+}
+
+@keyframes abyss-ray-sway {
+  from {
+    transform: translate3d(-2.5%, 0, 0);
+  }
+  to {
+    transform: translate3d(2.5%, 1.5%, 0);
+  }
+}
+
+/* 4.2 远处的鲸群（三层视差，极低透明度） */
+.dsh-abyss-drift {
+  position: absolute;
+  fill: var(--abyss-drift);
+  left: 0;
+  animation: abyss-drift-x var(--abyss-drift-dur, 46s) linear var(--abyss-drift-delay, 0s) infinite;
+  opacity: 0;
+}
+
+.dsh-abyss-drift path {
+  fill: var(--abyss-drift);
+}
+
+@keyframes abyss-drift-x {
+  from {
+    transform: translate3d(-18vw, 0, 0);
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: var(--abyss-drift-o, 0.5);
+  }
+  to {
+    transform: translate3d(114vw, 0, 0);
+    opacity: 0;
+  }
+}
+
+/* 4.3 呼吸光晕 */
+.dsh-abyss-glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(88vmin, 118%);
+  aspect-ratio: 1;
+  transform: translate3d(-50%, -50%, 0);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--abyss-glow) 0%, transparent 62%);
+  opacity: 0.65;
+  animation: abyss-pulse 8.5s ease-in-out infinite;
+}
+
+@keyframes abyss-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate3d(-50%, -50%, 0) scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate3d(-50%, -50%, 0) scale(1.04);
+  }
+}
+
+/* 4.4 海面：单块 canvas（唯一的逐帧绘制层） */
+/* 上一版的 perspective + translateZ + SVG + mask 组合在实机上会被合成器退化成
+ * 逐帧重栅格（个位数帧率）。现在海面是一块 canvas：一层、可降采样、可暂停，
+ * 而且能实时画出高光带与浪花 —— 画质更高、成本更低。 */
+.dsh-abyss-sea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(58vh, 620px);
+  pointer-events: none;
+}
+
+.dsh-abyss-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  /* 海面调色板（canvas 每帧从这些变量读取，主题切换时自动重读） */
+  --sea-horizon: rgba(147, 197, 253, 0.42);
+  --sea-foam: rgba(255, 255, 255, 0.95);
+  --sea-l0-crest: rgba(255, 255, 255, 0.72);
+  --sea-l0-body: rgba(219, 234, 254, 0.6);
+  --sea-l0-deep: rgba(191, 219, 254, 0.5);
+  --sea-l1-crest: rgba(255, 255, 255, 0.58);
+  --sea-l1-body: rgba(147, 197, 253, 0.55);
+  --sea-l1-deep: rgba(96, 165, 250, 0.5);
+  --sea-l2-crest: rgba(255, 255, 255, 0.5);
+  --sea-l2-body: rgba(96, 165, 250, 0.58);
+  --sea-l2-deep: rgba(37, 99, 235, 0.46);
+}
+
+body[data-ds-dark-theme] .dsh-abyss-canvas {
+  --sea-horizon: rgba(56, 116, 220, 0.32);
+  --sea-foam: rgba(226, 240, 255, 0.88);
+  --sea-l0-crest: rgba(96, 165, 250, 0.34);
+  --sea-l0-body: rgba(30, 64, 120, 0.55);
+  --sea-l0-deep: rgba(13, 27, 47, 0.7);
+  --sea-l1-crest: rgba(96, 165, 250, 0.44);
+  --sea-l1-body: rgba(30, 80, 150, 0.58);
+  --sea-l1-deep: rgba(9, 21, 37, 0.8);
+  --sea-l2-crest: rgba(147, 197, 253, 0.5);
+  --sea-l2-body: rgba(37, 99, 235, 0.4);
+  --sea-l2-deep: rgba(5, 14, 26, 0.84);
+}
+
+/* 4.5 鲸鱼本体 */
+.dsh-abyss-hero {
+  position: relative;
+  width: max(148px, min(38vmin, 68%, 470px));
+  animation: abyss-swim 12s ease-in-out infinite;
+}
+
+@keyframes abyss-swim {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-0.7deg);
+  }
+  50% {
+    transform: translate3d(0, -0.6%, 0) rotate(0.7deg);
+  }
+}
+
+.dsh-abyss-whale-wrap {
+  animation: abyss-breathe 7.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transform-origin: 50% 62%;
+}
+
+@keyframes abyss-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -1.2%, 0) scale(1.02);
+  }
+}
+
+.dsh-abyss-whale {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 鲸鱼身后的静态柔光：替代 SVG drop-shadow（filter 挂在持续缩放/旋转的祖先
+ * 下面会被反复重新光栅化，而径向渐变是一次绘制）。 */
+.dsh-abyss-hero::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120%;
+  height: 150%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, var(--abyss-glow), transparent 66%);
+  opacity: 0.9;
+}
+
+.dsh-abyss-stop-a {
+  stop-color: var(--abyss-whale-a);
+}
+
+.dsh-abyss-stop-b {
+  stop-color: var(--abyss-whale-b);
+}
+
+.dsh-abyss-stop-c {
+  stop-color: var(--abyss-whale-c);
+}
+
+/* 4.6 水中涟漪：canvas 实时水波，圆心精确对齐鲸鱼的面积形心 */
+/* 严格口径：
+ *   1. 绝对 2D 正圆 —— 没有透视、没有椭圆压缩、没有角向形变；
+ *   2. 同心 —— 圆心是解析路径算出的**面积形心**（包围盒中心会偏右约 3% 宽）；
+ *   3. 加粗 —— 环体线宽 9px → 2.5px（出生最粗、消散变细），内侧一条白色高光边，
+ *      外侧一圈柔光晕 + 一条暗影，做出水面的反光与体积；
+ *   4. 真实感只靠透明度衰减 + 线宽动态 + 4 圈错峰。 */
+.dsh-abyss-ripple-canvas {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+
+  /* 涟漪调色板：纯 2D 正圆，只靠"环体 + 白边 + 外柔光 + 外暗影"做出厚度 */
+  --ripple-crest: rgba(191, 219, 254, 0.72);
+  --ripple-body: rgba(96, 165, 250, 0.68);
+  --ripple-deep: rgba(37, 99, 235, 0.3);
+  --ripple-highlight: rgba(255, 255, 255, 1);
+}
+
+body[data-ds-dark-theme] .dsh-abyss-ripple-canvas {
+  --ripple-crest: rgba(96, 165, 250, 0.34);
+  --ripple-body: rgba(147, 197, 253, 0.55);
+  --ripple-deep: rgba(2, 10, 30, 0.5);
+  --ripple-highlight: rgba(240, 248, 255, 0.95);
+}
+
+/* 鲸鱼压在涟漪之上（画布是定位元素，必须在层级上让位） */
+.dsh-abyss-whale-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* 4.7 气泡 */
+.dsh-abyss-bubbles {
+  position: absolute;
+  inset: 0;
+}
+
+.dsh-abyss-bubble {
+  position: absolute;
+  bottom: 34%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff, var(--abyss-bubble) 68%);
+  opacity: 0;
+  animation: abyss-rise var(--d, 8s) linear var(--delay, 0s) infinite;
+}
+
+.dsh-abyss-bubble:nth-child(1) {
+  left: 20%;
+  width: 6px;
+  height: 6px;
+  --d: 7.4s;
+  --delay: 0s;
+  --dx: 14px;
+}
+
+.dsh-abyss-bubble:nth-child(2) {
+  left: 27%;
+  width: 4px;
+  height: 4px;
+  --d: 9.2s;
+  --delay: 1.1s;
+  --dx: -10px;
+}
+
+.dsh-abyss-bubble:nth-child(3) {
+  left: 33%;
+  width: 8px;
+  height: 8px;
+  --d: 10.6s;
+  --delay: 2.4s;
+  --dx: 8px;
+}
+
+.dsh-abyss-bubble:nth-child(4) {
+  left: 24%;
+  width: 3px;
+  height: 3px;
+  --d: 6.8s;
+  --delay: 3.2s;
+  --dx: 18px;
+}
+
+.dsh-abyss-bubble:nth-child(5) {
+  left: 38%;
+  width: 5px;
+  height: 5px;
+  --d: 8.8s;
+  --delay: 4.6s;
+  --dx: -6px;
+}
+
+.dsh-abyss-bubble:nth-child(6) {
+  left: 30%;
+  width: 3px;
+  height: 3px;
+  --d: 11.4s;
+  --delay: 5.8s;
+  --dx: 12px;
+}
+
+@keyframes abyss-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.55);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(var(--dx, 10px), -190px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* 4.8 水面反光（鲸鱼下方的柔光） */
+.dsh-abyss-reflection {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 72%;
+  height: 13%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, var(--abyss-glow-2), transparent 70%);
+  opacity: 0.8;
+}
+
+/* 4.9 标题旁的小鲸鱼（槽位里真正被承载的元素） */
+.dsh-abyss-mark {
+  overflow: visible;
+  animation: abyss-mark-breathe 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transform-origin: 50% 60%;
+}
+
+@keyframes abyss-mark-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.055) translateY(-0.5px);
+  }
+}
+
+/* ── 5. 自适应 ────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .dsh-abyss-stage {
+    padding-bottom: clamp(40px, 16vh, 120px);
+  }
+
+  .dsh-abyss-rays {
+    display: none;
+  }
+
+  /* 窄屏收一点浪高，避免海面把输入区整个吞掉。 */
+  .dsh-abyss-sea {
+    height: min(48vh, 520px);
+  }
+}
+
+/* 窗口很矮时，艺术层会挤到文字上，直接让位。 */
+@media (max-height: 560px) {
+  .dsh-abyss-stage {
+    display: none;
+  }
+}
+
+/* ── 6. 降低动效偏好 ─────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .dsh-abyss-stage {
+    animation: none;
+    opacity: 1;
+  }
+
+  .dsh-abyss-stage,
+  .dsh-abyss-stage * {
+    animation: none !important;
+  }
+
+  .dsh-abyss-mark {
+    animation: none !important;
+  }
+
+  /* canvas 自己在减少动效时只画一帧，这里不用再做什么。 */
+
+  [data-content-phase='hero'] [data-composer-card] {
+    transition: none;
+  }
+}
